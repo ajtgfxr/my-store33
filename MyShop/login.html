@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تسجيل الدخول</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f8f6f2;--card:#fff;--ink:#1f1b18;--mute:#6f655d;--line:#e8e1d8;--brand:#c2410c;--brand-ink:#fff;--err:#b3261e;--sun:#f2b705}
+@media(prefers-color-scheme:dark){:root{--bg:#171310;--card:#221c18;--ink:#f1e9df;--mute:#b3a79b;--line:#352d27;--brand:#f0773a;--brand-ink:#1b0d05;--err:#ff8a80;--sun:#f2c94c}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font-family:Tajawal,Tahoma,sans-serif;padding:16px}
+.box{width:min(400px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+h1{margin:0 0 4px;font-size:22px;font-weight:800;color:var(--brand)}
+p.sub{margin:0 0 16px;color:var(--mute);font-size:14px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.tab{border:1px solid var(--line);background:var(--bg);padding:10px;border-radius:12px;cursor:pointer;font:inherit;font-weight:700;color:inherit}
+.tab.on{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+label{display:block;font-size:13px;margin:12px 0 4px;color:var(--mute)}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font:inherit;font-size:16px}
+#id{letter-spacing:3px;direction:ltr;text-align:center}
+.go{width:100%;margin-top:18px;border:0;border-radius:12px;padding:14px;background:var(--brand);color:var(--brand-ink);font:inherit;font-weight:800;cursor:pointer;font-size:16px}
+.go:disabled{opacity:.55;cursor:wait}
+.msg{margin-top:12px;text-align:center;font-size:14px;color:var(--err);min-height:20px}
+.hint{font-size:12px;color:var(--mute);margin-top:3px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="box">
+  <h1>🛍️ طلبات المتجر</h1>
+  <p class="sub" id="sub"></p>
+  <div class="tabs">
+    <button type="button" class="tab on" id="tLogin">تسجيل الدخول</button>
+    <button type="button" class="tab" id="tReg">حساب جديد</button>
+  </div>
+  <label for="id">رقم الـ ID (7 أرقام)</label>
+  <input id="id" inputmode="numeric" maxlength="7" autocomplete="username" placeholder="1234567">
+  <label for="pw">كلمة المرور</label>
+  <input id="pw" type="password" maxlength="100" autocomplete="current-password">
+  <div id="regOnly" hidden>
+    <div class="hint">6 حروف على الأقل</div>
+    <label for="pw2">تأكيد كلمة المرور</label>
+    <input id="pw2" type="password" maxlength="100" autocomplete="new-password">
+  </div>
+  <button class="go" id="go" type="button"></button>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const toEn = s => String(s).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).trim();
+const ERR = {
+  INVALID_ID:"الـ ID لازم يكون 7 أرقام بالظبط.",
+  WEAK_PASSWORD:"كلمة المرور لازم تكون 6 حروف على الأقل.",
+  ID_TAKEN:"الـ ID ده مستخدم قبل كده. اختار رقم تاني.",
+  BAD_CREDENTIALS:"الـ ID أو كلمة المرور غير صحيحة.",
+  RATE_LIMIT:"محاولات كتير. حاول بعد 10 دقايق.",
+  BAD_REQUEST:"بيانات غير صالحة.",
+  SERVER_ERROR:"حصلت مشكلة في السيرفر. حاول تاني."
+};
+let mode = "login";
+function setMode(m){
+  mode = m;
+  $("tLogin").classList.toggle("on", m === "login");
+  $("tReg").classList.toggle("on", m === "register");
+  $("regOnly").hidden = m !== "register";
+  $("pw").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("go").textContent = m === "login" ? "دخول" : "إنشاء الحساب";
+  $("sub").textContent = m === "login" ? "ادخل الـ ID وكلمة المرور" : "اختار ID من 7 أرقام وكلمة مرور";
+  $("msg").textContent = "";
+}
+$("tLogin").onclick = () => setMode("login");
+$("tReg").onclick = () => setMode("register");
+$("id").oninput = e => { e.target.value = toEn(e.target.value).replace(/\D/g, "").slice(0, 7); };
+
+async function submit(){
+  const id = toEn($("id").value), password = $("pw").value;
+  $("msg").textContent = "";
+  if(!/^\d{7}$/.test(id)) return $("msg").textContent = ERR.INVALID_ID;
+  if(mode === "register"){
+    if(password.length < 6) return $("msg").textContent = ERR.WEAK_PASSWORD;
+    if(password !== $("pw2").value) return $("msg").textContent = "كلمتا المرور غير متطابقتين.";
+  } else if(!password) return $("msg").textContent = ERR.BAD_CREDENTIALS;
+  $("go").disabled = true;
+  try{
+    const res = await fetch("/api/" + mode, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({id, password})
+    });
+    const data = await res.json();
+    if(data.ok){ location.href = "/"; return; }
+    $("msg").textContent = ERR[data.error] || ERR.SERVER_ERROR;
+  }catch(e){
+    $("msg").textContent = ERR.SERVER_ERROR;
+  }finally{
+    $("go").disabled = false;
+  }
+}
+$("go").onclick = submit;
+document.addEventListener("keydown", e => { if(e.key === "Enter") submit(); });
+
+fetch("/api/me", {cache:"no-store"}).then(r => { if(r.ok) location.href = "/"; }).catch(() => {});
+setMode("login");
+</script>
+</body>
+</html>

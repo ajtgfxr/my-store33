@@ -1,0 +1,20 @@
+=== تعديل index.html (قطعتين صغيرتين) ===
+
+1) في الـ <header> ضيف الزرار ده بعد زرار اللغة (<button class="langbtn" id="lang" ...>):
+
+  <button class="langbtn" id="logout" type="button" hidden>خروج</button>
+
+2) في آخر الـ <script>، قبل السطر  setLang(lang);  ضيف:
+
+fetch("/api/me", {cache:"no-store"})
+  .then(r => { if(!r.ok) throw 0; return r.json(); })
+  .then(u => {
+    const b = $("logout");
+    b.hidden = false;
+    b.textContent = "خروج (" + u.id + ")";
+    b.onclick = async () => {
+      try{ await fetch("/api/logout", {method:"POST"}); }catch(e){}
+      location.href = "/login.html";
+    };
+  })
+  .catch(() => { location.href = "/login.html"; });
